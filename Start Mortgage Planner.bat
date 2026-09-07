@@ -1,0 +1,42 @@
+@echo off
+setlocal
+
+title Mortgage Runway
+cd /d "%~dp0"
+
+where npm >nul 2>nul
+if errorlevel 1 (
+  echo Node.js and npm are required to run the planner.
+  echo Install Node.js, then double-click this file again.
+  pause
+  exit /b 1
+)
+
+if not exist ".env.local" (
+  echo Local financial configuration is missing.
+  echo Copy .env.example to .env.local and enter your private values.
+  pause
+  exit /b 1
+)
+
+if not exist "node_modules" (
+  echo Preparing Mortgage Runway for first use...
+  call npm install
+  if errorlevel 1 (
+    echo Installation failed.
+    pause
+    exit /b 1
+  )
+)
+
+powershell -NoProfile -Command "try { $page = Invoke-WebRequest -UseBasicParsing 'http://localhost:4173/' -TimeoutSec 2; if ($page.Content -match 'Mortgage Runway') { exit 0 } } catch {}; exit 1" >nul 2>nul
+if not errorlevel 1 (
+  start "" "http://localhost:4173"
+  exit /b 0
+)
+
+start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 4; Start-Process 'http://localhost:4173'"
+call npm run dev -- --port 4173
+
+pause
+endlocal

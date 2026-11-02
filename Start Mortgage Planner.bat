@@ -4,6 +4,9 @@ setlocal
 title Mortgage Runway
 cd /d "%~dp0"
 
+rem Find a fresh Node.js installation even before Explorer refreshes PATH.
+if exist "%ProgramFiles%\nodejs\npm.cmd" set "PATH=%ProgramFiles%\nodejs;%PATH%"
+
 where npm >nul 2>nul
 if errorlevel 1 (
   echo Node.js and npm are required to run the planner.
@@ -19,9 +22,9 @@ if not exist ".env.local" (
   exit /b 1
 )
 
-if not exist "node_modules" (
+if not exist "node_modules\.bin\vinext.cmd" (
   echo Preparing Mortgage Runway for first use...
-  call npm install
+  call npm ci
   if errorlevel 1 (
     echo Installation failed.
     pause

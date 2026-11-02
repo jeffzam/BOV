@@ -16,10 +16,18 @@ if errorlevel 1 (
 )
 
 if not exist ".env.local" (
-  echo Local financial configuration is missing.
-  echo Copy .env.example to .env.local and enter your private values.
-  pause
-  exit /b 1
+  if not exist ".env.example" (
+    echo The settings template .env.example is missing. Download the complete project again.
+    pause
+    exit /b 1
+  )
+  copy /y ".env.example" ".env.local" >nul
+  if errorlevel 1 (
+    echo Could not create local settings. Check that this folder is writable.
+    pause
+    exit /b 1
+  )
+  echo Created local settings with sample figures. Edit .env.local to enter your own values.
 )
 
 if not exist "node_modules\.bin\vinext.cmd" (

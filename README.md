@@ -11,8 +11,8 @@ The committed `.env.example` and the fallback values in `lib/config.ts` contain 
 ## Run locally on Windows
 
 1. Install Node.js 22.13 or newer.
-2. Copy `.env.example` to `.env.local` and enter local values.
-3. Double-click `Start Mortgage Planner.bat`.
+2. Double-click `Start Mortgage Planner.bat`.
+3. On first use, the launcher creates `.env.local` with sample figures if it is missing. Edit that file to enter your own values, then restart the planner.
 
 The launcher installs dependencies on first use, starts the app at `http://localhost:4173`, and opens the browser. Keep its terminal window open while using the planner.
 

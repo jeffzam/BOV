@@ -2,7 +2,9 @@ export type LoanInputs = {
   principal: number;
   firstRate: number;
   secondRate: number;
-  secondStageBalance: number;
+  drawdownDate?: string;
+  firstPaymentDate?: string;
+  interestBasis?: 'actual/360' | 'monthly';
   firstPayment: number;
   firstMonths: number;
   secondPayment: number;
@@ -48,35 +50,41 @@ export function monthString(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export function balanceAfterPayments(principal: number, annualRate: number, payment: number, months: number) {
-  let balance = principal;
-  const monthlyRate = annualRate / 100 / 12;
-  for (let index = 0; index < months; index += 1) {
-    const interest = balance * monthlyRate;
-    balance = Math.max(balance - (Math.min(balance + interest, payment) - interest), 0);
-  }
-  return balance;
+function paymentDate(start: Date, index: number) {
+  const month = new Date(start.getFullYear(), start.getMonth() + index, 1);
+  return new Date(month.getFullYear(), month.getMonth(), Math.min(start.getDate(), new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()));
+}
+
+function daysBetween(start: Date, end: Date) {
+  return (Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000;
 }
 
 export function buildSchedule(inputs: LoanInputs, includeExtras: boolean, savedOneOffs: SavedOneOff[] = []): PaymentRow[] {
-  const start = monthDate(inputs.startMonth);
+  const drawdown = inputs.drawdownDate ? new Date(inputs.drawdownDate + 'T00:00:00') : undefined;
+  const start = inputs.firstPaymentDate ? new Date(inputs.firstPaymentDate + 'T00:00:00') : drawdown ? paymentDate(drawdown, 1) : monthDate(inputs.startMonth);
+  let previousDate = drawdown ?? paymentDate(start, -1);
+  const fixedEnd = drawdown ? paymentDate(drawdown, inputs.firstMonths) : paymentDate(start, inputs.firstMonths - 1);
+  if (start <= previousDate) throw new Error('The first repayment must be after drawdown.');
   const extraStart = monthKey(monthDate(inputs.extraStartMonth));
   const lumpMonth = monthKey(monthDate(inputs.lumpSumMonth));
   const contractualMonths = inputs.firstMonths + inputs.secondMonths;
-  const calculatedTransitionBalance = balanceAfterPayments(inputs.principal, inputs.firstRate, inputs.firstPayment, inputs.firstMonths);
-  const transitionInterestAdjustment = inputs.secondStageBalance - calculatedTransitionBalance;
   const rows: PaymentRow[] = [];
   let balance = inputs.principal;
 
   for (let index = 0; index < 600 && balance > 0.005; index += 1) {
-    const date = addMonths(start, index);
+    const date = paymentDate(start, index);
     const opening = balance;
     const monthlyRate = (index < inputs.firstMonths ? inputs.firstRate : inputs.secondRate) / 100 / 12;
-    const interest = opening * monthlyRate + (index === inputs.firstMonths - 1 ? transitionInterestAdjustment : 0);
+    const fixedDays = Math.max(0, daysBetween(previousDate, date < fixedEnd ? date : fixedEnd));
+    const variableDays = Math.max(0, daysBetween(previousDate > fixedEnd ? previousDate : fixedEnd, date));
+    const rawInterest = inputs.interestBasis === 'actual/360'
+      ? opening * (inputs.firstRate * fixedDays + inputs.secondRate * variableDays) / 100 / 360
+      : opening * monthlyRate;
+    const interest = Math.round((rawInterest + Number.EPSILON) * 100) / 100;
+    previousDate = date;
     const due = opening + interest;
     const scheduledAmount = index < inputs.firstMonths ? inputs.firstPayment : inputs.secondPayment;
-    const isContractualFinalPayment = index === contractualMonths - 1;
-    const scheduled = isContractualFinalPayment ? due : Math.min(due, scheduledAmount);
+    const scheduled = Math.min(due, scheduledAmount);
     const savedExtra = savedOneOffs
       .filter((payment) => monthKey(monthDate(payment.month)) === monthKey(date))
       .reduce((sum, payment) => sum + payment.amount, 0);

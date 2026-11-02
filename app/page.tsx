@@ -85,7 +85,7 @@ export default function Home() {
   const monthlyFree = monthlyIncome - monthlyExpenses;
   const maxBalance = annualRows[0]?.opening || loan.principal;
   const originalEndMonth = monthString(payoffDate(baseSchedule));
-  const currentMortgageRow = actualSchedule.filter((row) => monthKey(row.date) <= monthKey(monthDate(currentMonth))).at(-1);
+  const currentMortgageRow = actualSchedule.filter((row) => row.date <= new Date()).at(-1);
   const currentMortgageBalance = currentMortgageRow?.closing ?? loan.principal;
   const unpaidCheckedMonths = useMemo(() => {
     const months: string[] = [];
@@ -177,14 +177,14 @@ export default function Home() {
       </nav>
 
       <div id="top" className="page-shell">
-        {loanTermsPending && <section className="panel" role="alert"><h2>Interest rates need confirmation</h2><p>The payment amounts have been updated, but the interest rates and second-stage balance still contain sample assumptions. The balances, interest and payoff estimates below are not yet reconciled with your bank balance. APRC cannot replace the loan interest rate.</p></section>}
+        {loanTermsPending && <section className="panel" role="alert"><h2>Repayment date needs confirmation</h2><p>The loan amount, payments and rates are configured. Confirm the first repayment date to reconcile the schedule with your bank balance. Until then the schedule assumes the first payment is one month after drawdown, when a drawdown date is supplied.</p></section>}
         <header className="hero">
           <div>
             <p className="eyebrow">{loanLabel} · {loan.firstMonths + loan.secondMonths}-month plan</p>
             <h1>See the finish line.<br /><em>Then move it closer.</em></h1>
             <p className="hero-copy">A year-by-year view of your mortgage, household cash flow and the effect of paying more.</p>
           </div>
-          <div className="hero-balance"><span>Recorded mortgage balance</span><strong>{EUR.format(currentMortgageBalance)}</strong><small>{currentMortgageRow ? `After ${DATE.format(currentMortgageRow.date)} scheduled payment` : 'Before the first scheduled payment'} · saved one-offs included</small></div>
+          <div className="hero-balance"><span>Estimated mortgage balance</span><strong>{EUR.format(currentMortgageBalance)}</strong><small>{currentMortgageRow ? `After ${DATE.format(currentMortgageRow.date)} scheduled payment` : 'Before the first scheduled payment'} · saved one-offs included</small></div>
         </header>
 
         <section className="outcome-grid" aria-label="Scenario outcome">
@@ -276,13 +276,14 @@ export default function Home() {
               <NumericInput label="Facility amount" value={loan.principal} onChange={(value) => updateLoan('principal', value)} step={500} />
               <NumericInput label="First 48-month rate" value={loan.firstRate} onChange={(value) => updateLoan('firstRate', value)} prefix="%" step={0.05} />
               <NumericInput label="Remaining 84-month rate" value={loan.secondRate} onChange={(value) => updateLoan('secondRate', value)} prefix="%" step={0.05} />
-              <NumericInput label="Quoted balance after month 48" value={loan.secondStageBalance} onChange={(value) => updateLoan('secondStageBalance', value)} step={100} />
-              <label className="field"><span>First repayment month</span><input type="month" value={loan.startMonth} onChange={(e) => updateLoan('startMonth', e.target.value)} /></label>
+              <label className="field"><span>Drawdown date</span><input type="date" value={loan.drawdownDate || ''} onChange={(e) => updateLoan('drawdownDate', e.target.value)} /></label>
+              <label className="field"><span>First repayment date</span><input type="date" value={loan.firstPaymentDate || ''} onChange={(e) => updateLoan('firstPaymentDate', e.target.value)} /></label>
+              <label className="field"><span>First repayment month (if dates omitted)</span><input type="month" value={loan.startMonth} onChange={(e) => updateLoan('startMonth', e.target.value)} /></label>
               <NumericInput label="Months at first payment" value={loan.firstMonths} onChange={(value) => updateLoan('firstMonths', value)} prefix="#" step={1} />
               <NumericInput label="First monthly payment" value={loan.firstPayment} onChange={(value) => updateLoan('firstPayment', value)} step={10} />
               <NumericInput label="Second monthly payment" value={loan.secondPayment} onChange={(value) => updateLoan('secondPayment', value)} step={10} />
             </div>
-            <p className="assumption-note">The schedule applies the configured {loan.firstRate.toFixed(2)}% annual rate to the first {loan.firstMonths} repayments and {loan.secondRate.toFixed(2)}% to the next {loan.secondMonths}, beginning in {MONTH.format(monthDate(loan.startMonth))}. It anchors the second stage to the configured {EUR_EXACT.format(loan.secondStageBalance)} balance; the transition difference is treated as accrued interest. Final lender figures can still vary with exact payment dates, daily interest, rounding and fees.</p>
+            <p className="assumption-note">Interest uses {loan.interestBasis === 'actual/360' ? 'actual calendar days divided by 360' : 'the annual rate divided by 12'}. The fixed period runs from drawdown when a drawdown date is supplied. The later rate is a projection and can change with the bank base rate. Balances carry forward from payments and interest; no assumed transition balance or additional final payment is imposed. Exact payment dates, bank rounding and fees can cause differences.</p>
           </article>
 
           <article className="panel family-panel">

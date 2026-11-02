@@ -42,7 +42,7 @@ npm run lint
 npm run build
 ```
 
-Tests cover contractual payoff, extra-payment acceleration, the two-stage balance transition, dated one-offs, and yearly reconciliation.
+Tests cover basic payoff, extra-payment acceleration, daily interest, rate changes, dated one-offs, and yearly reconciliation.
 
 ## Financial disclaimer
 

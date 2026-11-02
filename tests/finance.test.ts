@@ -6,7 +6,6 @@ const zeroRateLoan: LoanInputs = {
   principal: 1200,
   firstRate: 0,
   secondRate: 0,
-  secondStageBalance: 600,
   firstPayment: 100,
   firstMonths: 6,
   secondPayment: 100,
@@ -32,10 +31,20 @@ test('monthly extras shorten the payoff without overpaying', () => {
   assert.equal(total(schedule, 'extra'), 600);
 });
 
-test('the configured second-stage balance is honoured', () => {
-  const loan = { ...zeroRateLoan, principal: 1000, firstRate: 12, firstMonths: 2, secondStageBalance: 825, secondMonths: 8 };
-  const schedule = buildSchedule(loan, false);
-  assert.equal(Number(schedule[1].closing.toFixed(2)), 825);
+test('actual/360 uses calendar days, including leap days, and carries balances across stages', () => {
+  const loan = { ...zeroRateLoan, principal: 12000, firstRate: 3.6, secondRate: 7.2, firstPayment: 1000, secondPayment: 1000, firstMonths: 1, drawdownDate: '2024-01-31', firstPaymentDate: '2024-02-29', interestBasis: 'actual/360' as const };
+  const rows = buildSchedule(loan, false);
+  assert.equal(rows[0].interest, 34.8);
+  assert.equal(rows[0].closing, 11034.8);
+  assert.equal(rows[1].opening, rows[0].closing);
+  assert.equal(rows[1].interest, 64);
+  assert.equal(rows[1].date.getDate(), 29);
+});
+
+test('basic payments never introduce a balloon payment or extra principal', () => {
+  const rows = buildSchedule({ ...zeroRateLoan, principal: 2000, firstMonths: 1, secondMonths: 1 }, false);
+  assert.equal(rows.length, 20);
+  assert.ok(rows.every(row => row.scheduled === 100 && row.extra === 0));
 });
 
 test('saved one-off payments are applied in their selected month', () => {

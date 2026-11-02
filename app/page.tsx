@@ -2,15 +2,8 @@
 /* eslint-disable react-hooks/set-state-in-effect -- browser-only ledger hydration and calendar prompts intentionally initialize client state */
 
 import { useEffect, useMemo, useState } from 'react';
-import { actualsStartMonth, defaultLoan, expenseDefaults, familyOriginalBalance, familyPayment, grossSalaryNote, grossSalaryReference, householdInitials, incomeDefaults, initialFamilyLedger, loanLabel, sourceNote, type CashflowItem, type FamilyLedger } from '../lib/config';
+import { defaultLoan, expenseDefaults, familyOriginalBalance, familyPayment, grossSalaryNote, grossSalaryReference, householdInitials, incomeDefaults, initialFamilyLedger, loanLabel, sourceNote, type CashflowItem, type FamilyLedger } from '../lib/config';
 import { addMonths, buildSchedule, monthDate, monthKey, monthString, payoffDate, summariseByYear, total, type LoanInputs, type SavedOneOff } from '../lib/finance';
-
-type MonthlyActual = {
-  month: string;
-  income: number;
-  expenses: number;
-  savedAt: string;
-};
 
 const EUR = new Intl.NumberFormat('en-MT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const EUR_EXACT = new Intl.NumberFormat('en-MT', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 });
@@ -40,14 +33,9 @@ export default function Home() {
   const [loan, setLoan] = useState(defaultLoan);
   const [incomes, setIncomes] = useState<CashflowItem[]>(incomeDefaults);
   const [expenses, setExpenses] = useState<CashflowItem[]>(expenseDefaults);
-  const [monthlyActuals, setMonthlyActuals] = useState<MonthlyActual[]>([]);
   const [familyLedger, setFamilyLedger] = useState<FamilyLedger>(initialFamilyLedger);
   const [savedOneOffs, setSavedOneOffs] = useState<SavedOneOff[]>([]);
   const [familyPromptMonth, setFamilyPromptMonth] = useState<string | null>(null);
-  const [actualsPromptMonth, setActualsPromptMonth] = useState<string | null>(null);
-  const [dismissedActualMonth, setDismissedActualMonth] = useState<string | null>(null);
-  const [actualIncomeDraft, setActualIncomeDraft] = useState(0);
-  const [actualExpenseDraft, setActualExpenseDraft] = useState(0);
   const [oneOffNotice, setOneOffNotice] = useState('');
   const [hydrated, setHydrated] = useState(false);
   const [showAllYears, setShowAllYears] = useState(false);
@@ -57,12 +45,12 @@ export default function Home() {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as { family?: FamilyLedger; oneOffs?: SavedOneOff[]; incomes?: CashflowItem[]; expenses?: CashflowItem[]; actuals?: MonthlyActual[] };
+        const parsed = JSON.parse(saved) as { family?: FamilyLedger; oneOffs?: SavedOneOff[]; incomes?: CashflowItem[]; expenses?: CashflowItem[]; paymentBaseline?: number };
         if (parsed.family) setFamilyLedger(parsed.family);
-        if (Array.isArray(parsed.oneOffs)) setSavedOneOffs(parsed.oneOffs);
+        // Discard extras saved before the user requested the basic-payment baseline.
+        if (parsed.paymentBaseline === 2 && Array.isArray(parsed.oneOffs)) setSavedOneOffs(parsed.oneOffs);
         if (Array.isArray(parsed.incomes) && parsed.incomes.length) setIncomes(parsed.incomes.map((item, index) => ({ ...item, id: item.id || `income-migrated-${index}` })));
         if (Array.isArray(parsed.expenses) && parsed.expenses.length) setExpenses(parsed.expenses.map((item, index) => ({ ...item, id: item.id || `expense-migrated-${index}` })));
-        if (Array.isArray(parsed.actuals)) setMonthlyActuals(parsed.actuals);
       }
     } catch {
       // Keep the safe defaults if local browser data is unavailable or malformed.
@@ -73,31 +61,14 @@ export default function Home() {
 
   useEffect(() => {
     if (!hydrated) return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ family: familyLedger, oneOffs: savedOneOffs, incomes, expenses, actuals: monthlyActuals }));
-  }, [expenses, familyLedger, hydrated, incomes, monthlyActuals, savedOneOffs]);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ family: familyLedger, oneOffs: savedOneOffs, incomes, expenses, paymentBaseline: 2 }));
+  }, [expenses, familyLedger, hydrated, incomes, savedOneOffs]);
 
   useEffect(() => {
     if (!hydrated || familyPromptMonth || familyLedger.balance <= 0) return;
     const nextMonth = addMonths(monthDate(familyLedger.lastCheckedMonth), 1);
     if (monthKey(nextMonth) <= monthKey(monthDate(currentMonth))) setFamilyPromptMonth(monthString(nextMonth));
   }, [currentMonth, familyLedger, familyPromptMonth, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated || actualsPromptMonth) return;
-    const today = new Date();
-    const isMonthEnd = today.getDate() === new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-    const lastRequired = isMonthEnd ? monthDate(currentMonth) : addMonths(monthDate(currentMonth), -1);
-    const firstRequired = monthKey(monthDate(actualsStartMonth));
-    for (let key = firstRequired; key <= monthKey(lastRequired); key += 1) {
-      const month = monthString(new Date(Math.floor(key / 12), key % 12, 1));
-      if (!monthlyActuals.some((record) => record.month === month) && dismissedActualMonth !== month) {
-        setActualIncomeDraft(incomes.reduce((sum, item) => sum + item.amount, 0));
-        setActualExpenseDraft(expenses.reduce((sum, item) => sum + item.amount, 0));
-        setActualsPromptMonth(month);
-        break;
-      }
-    }
-  }, [actualsPromptMonth, currentMonth, dismissedActualMonth, expenses, hydrated, incomes, monthlyActuals]);
 
   const updateLoan = (key: keyof LoanInputs, value: number | string) => setLoan((current) => ({ ...current, [key]: value }));
   const baseSchedule = useMemo(() => buildSchedule({ ...loan, monthlyExtra: 0, lumpSum: 0 }, false), [loan]);
@@ -107,13 +78,11 @@ export default function Home() {
 
   const monthlyIncome = incomes.reduce((sum, item) => sum + item.amount, 0);
   const monthlyExpenses = expenses.reduce((sum, item) => sum + item.amount, 0);
-  const averageActualIncome = monthlyActuals.length ? monthlyActuals.reduce((sum, item) => sum + item.income, 0) / monthlyActuals.length : monthlyIncome;
-  const averageActualExpenses = monthlyActuals.length ? monthlyActuals.reduce((sum, item) => sum + item.expenses, 0) / monthlyActuals.length : monthlyExpenses;
   const baseInterest = total(baseSchedule, 'interest');
   const scenarioInterest = total(scenarioSchedule, 'interest');
   const monthsSaved = Math.max(baseSchedule.length - scenarioSchedule.length, 0);
   const interestSaved = Math.max(baseInterest - scenarioInterest, 0);
-  const monthlyFree = averageActualIncome - averageActualExpenses;
+  const monthlyFree = monthlyIncome - monthlyExpenses;
   const maxBalance = annualRows[0]?.opening || loan.principal;
   const originalEndMonth = monthString(payoffDate(baseSchedule));
   const currentMortgageRow = actualSchedule.filter((row) => monthKey(row.date) <= monthKey(monthDate(currentMonth))).at(-1);
@@ -187,14 +156,6 @@ export default function Home() {
     else setExpenses((current) => current.filter((item) => item.id !== id));
   };
 
-  const saveMonthlyActuals = () => {
-    if (!actualsPromptMonth) return;
-    const record: MonthlyActual = { month: actualsPromptMonth, income: actualIncomeDraft, expenses: actualExpenseDraft, savedAt: new Date().toISOString() };
-    setMonthlyActuals((current) => [...current.filter((item) => item.month !== record.month), record].sort((a, b) => a.month.localeCompare(b.month)));
-    setActualsPromptMonth(null);
-    setDismissedActualMonth(null);
-  };
-
   return (
     <main>
       {familyPromptMonth && (
@@ -206,23 +167,6 @@ export default function Home() {
             <div className="modal-actions">
               <button className="primary-action" type="button" onClick={() => answerFamilyPrompt(true)}>Yes, it was paid</button>
               <button className="secondary-action" type="button" onClick={() => answerFamilyPrompt(false)}>Not paid</button>
-            </div>
-          </section>
-        </div>
-      )}
-      {!familyPromptMonth && actualsPromptMonth && (
-        <div className="modal-backdrop" role="presentation">
-          <section className="payment-modal actuals-modal" role="dialog" aria-modal="true" aria-labelledby="actuals-title">
-            <span className="modal-kicker">Month-end actuals</span>
-            <h2 id="actuals-title">Close {MONTH.format(monthDate(actualsPromptMonth))} with the real figures.</h2>
-            <p>Enter the total income received and total expenses paid from your bank accounts. Every saved month improves the rolling household average.</p>
-            <div className="actuals-entry-grid">
-              <NumericInput label="Actual income" value={actualIncomeDraft} onChange={setActualIncomeDraft} step={50} />
-              <NumericInput label="Actual expenses" value={actualExpenseDraft} onChange={setActualExpenseDraft} step={50} />
-            </div>
-            <div className="modal-actions">
-              <button className="primary-action" type="button" onClick={saveMonthlyActuals}>Save month</button>
-              <button className="secondary-action" type="button" onClick={() => { setDismissedActualMonth(actualsPromptMonth); setActualsPromptMonth(null); }}>Remind me later</button>
             </div>
           </section>
         </div>
@@ -245,13 +189,13 @@ export default function Home() {
         <section className="outcome-grid" aria-label="Scenario outcome">
           <article className="outcome-card featured"><p>New payoff</p><strong>{DATE.format(payoffDate(scenarioSchedule))}</strong><span>{monthsSaved ? `${monthsSaved} months sooner` : 'On the original timeline'}</span></article>
           <article className="outcome-card"><p>Interest saved</p><strong>{EUR.format(interestSaved)}</strong><span>Across {loan.firstRate.toFixed(2)}% and {loan.secondRate.toFixed(2)}% stages</span></article>
-          <article className="outcome-card"><p>{monthlyActuals.length ? 'Average actual income' : 'Planned monthly income'}</p><strong>{EUR.format(averageActualIncome)}</strong><span>{monthlyActuals.length ? `Based on ${monthlyActuals.length} saved month${monthlyActuals.length === 1 ? '' : 's'}` : `${EUR.format(monthlyIncome * 12)} net per year`}</span></article>
-          <article className="outcome-card"><p>{monthlyActuals.length ? 'Average actual surplus' : 'Planned monthly surplus'}</p><strong>{EUR.format(monthlyFree)}</strong><span>{monthlyActuals.length ? `Income less ${EUR.format(averageActualExpenses)} average expenses` : 'Planned income less planned expenses'}</span></article>
+          <article className="outcome-card"><p>Planned monthly income</p><strong>{EUR.format(monthlyIncome)}</strong><span>{EUR.format(monthlyIncome * 12)} net per year</span></article>
+          <article className="outcome-card"><p>Planned monthly surplus</p><strong>{EUR.format(monthlyFree)}</strong><span>Planned income less planned expenses</span></article>
         </section>
 
         <section className="workspace-grid">
           <div className="panel scenario-panel">
-            <div className="section-heading"><div><p className="eyebrow">Your scenario</p><h2>Dial in an earlier payoff</h2></div><button className="text-button" type="button" onClick={() => setLoan(defaultLoan)}>Reset</button></div>
+            <div className="section-heading"><div><p className="eyebrow">Optional extra payments</p><h2>Dial in an earlier payoff</h2></div><button className="text-button" type="button" onClick={() => { setLoan(defaultLoan); setSavedOneOffs([]); setOneOffNotice('Basic monthly payments restored from January 2026.'); }}>Reset to basic payments</button></div>
             <div className="slider-block">
               <div className="slider-value"><span>Extra every month</span><strong>{EUR_EXACT.format(loan.monthlyExtra)}</strong></div>
               <input className="range" aria-label="Extra monthly payment" type="range" min="0" max="3000" step="50" value={loan.monthlyExtra} onChange={(event) => updateLoan('monthlyExtra', Number(event.target.value))} />
@@ -310,30 +254,6 @@ export default function Home() {
             </div>
             <button className="add-row-button light-button" type="button" onClick={() => addCashflowItem('expense')}>+ Add expense</button>
           </aside>
-        </section>
-
-        <section className="panel actuals-panel">
-          <div className="section-heading table-heading">
-            <div><p className="eyebrow">Month-end reality check</p><h2>Actual household cash flow</h2></div>
-            <span className="source-chip device-chip">Rolling average · {monthlyActuals.length} month{monthlyActuals.length === 1 ? '' : 's'}</span>
-          </div>
-          <div className="actuals-summary">
-            <div><span>Average income</span><strong>{EUR_EXACT.format(averageActualIncome)}</strong></div>
-            <div><span>Average expenses</span><strong>{EUR_EXACT.format(averageActualExpenses)}</strong></div>
-            <div className={monthlyFree >= 0 ? 'positive-summary' : 'negative-summary'}><span>Average surplus</span><strong>{EUR_EXACT.format(monthlyFree)}</strong></div>
-          </div>
-          {dismissedActualMonth && !actualsPromptMonth && (
-            <button className="actuals-due-button" type="button" onClick={() => { setActualIncomeDraft(monthlyIncome); setActualExpenseDraft(monthlyExpenses); setActualsPromptMonth(dismissedActualMonth); setDismissedActualMonth(null); }}>Enter {MONTH.format(monthDate(dismissedActualMonth))} actuals</button>
-          )}
-          <div className="table-scroll actuals-table"><table>
-            <thead><tr><th>Month</th><th>Actual income</th><th>Actual expenses</th><th>Surplus / deficit</th><th></th></tr></thead>
-            <tbody>
-              {monthlyActuals.length === 0 && <tr><td colSpan={5} className="empty-table">Your first saved month will appear here. {MONTH.format(monthDate(actualsStartMonth))} is the configured starting point.</td></tr>}
-              {monthlyActuals.map((record) => (
-                <tr key={record.month}><td><b>{MONTH.format(monthDate(record.month))}</b></td><td>{EUR_EXACT.format(record.income)}</td><td>{EUR_EXACT.format(record.expenses)}</td><td className={record.income - record.expenses >= 0 ? 'extra-cell' : 'negative-cell'}>{EUR_EXACT.format(record.income - record.expenses)}</td><td><button className="edit-row-button" type="button" onClick={() => { setActualIncomeDraft(record.income); setActualExpenseDraft(record.expenses); setActualsPromptMonth(record.month); }}>Edit</button></td></tr>
-              ))}
-            </tbody>
-          </table></div>
         </section>
 
         <section className="panel amortisation-panel">

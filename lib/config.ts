@@ -23,7 +23,6 @@ export const loanLabel = stringValue(process.env.NEXT_PUBLIC_LOAN_LABEL, 'Two-st
 export const sourceNote = stringValue(process.env.NEXT_PUBLIC_SOURCE_NOTE, 'Local planning configuration');
 export const grossSalaryReference = numberValue(process.env.NEXT_PUBLIC_GROSS_SALARY_REFERENCE, 0);
 export const grossSalaryNote = stringValue(process.env.NEXT_PUBLIC_GROSS_SALARY_NOTE, 'Optional local reference');
-export const actualsStartMonth = stringValue(process.env.NEXT_PUBLIC_ACTUALS_START_MONTH, '2026-01');
 export const familyPayment = numberValue(process.env.NEXT_PUBLIC_FAMILY_MONTHLY_PAYMENT, 500);
 export const familyOriginalBalance = numberValue(process.env.NEXT_PUBLIC_FAMILY_ORIGINAL_BALANCE, 6000);
 
@@ -54,8 +53,8 @@ export const defaultLoan: LoanInputs = {
   firstMonths: numberValue(process.env.NEXT_PUBLIC_LOAN_FIRST_MONTHS, 48),
   secondPayment: numberValue(process.env.NEXT_PUBLIC_LOAN_SECOND_PAYMENT, 2200),
   secondMonths: numberValue(process.env.NEXT_PUBLIC_LOAN_SECOND_MONTHS, 84),
-  startMonth: stringValue(process.env.NEXT_PUBLIC_LOAN_START_MONTH, '2026-01'),
-  monthlyExtra: numberValue(process.env.NEXT_PUBLIC_DEFAULT_MONTHLY_EXTRA, 0),
+  startMonth: '2026-01',
+  monthlyExtra: 0,
   extraStartMonth: stringValue(process.env.NEXT_PUBLIC_DEFAULT_EXTRA_START_MONTH, '2026-01'),
   lumpSum: 0,
   lumpSumMonth: stringValue(process.env.NEXT_PUBLIC_DEFAULT_ONE_OFF_MONTH, '2026-01'),

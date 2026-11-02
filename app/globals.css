@@ -90,3 +90,11 @@ footer { padding:42px 4px 8px; display:flex; justify-content:space-between; gap:
 @media (max-width:980px) { .hero { min-height:340px; padding-top:62px; }.outcome-grid { grid-template-columns:1fr 1fr; }.outcome-card:nth-child(2) { border-right:0; }.outcome-card:nth-child(-n+2) { border-bottom:1px solid var(--line); }.workspace-grid,.details-grid { grid-template-columns:1fr; } }
 @media (max-width:640px) { .topbar { height:62px; }.nav-meta span:last-child { display:none; }.hero { min-height:auto; padding:60px 2px 38px; display:block; }.hero-balance { margin-top:40px; }.outcome-grid { grid-template-columns:1fr; }.outcome-card { min-height:135px; border-right:0; border-bottom:1px solid var(--line); }.outcome-card:nth-child(3) { border-bottom:1px solid var(--line); }.panel { padding:23px 18px; border-radius:16px; }.form-grid,.terms-grid { grid-template-columns:1fr; }.name-input { width:150px; }.legend { display:none; }.balance-chart { height:150px; }.save-row,.save-row>div { align-items:stretch; flex-direction:column; }.save-row>p { text-align:left; }.saved-payments>div { flex-direction:column; gap:3px; } footer { display:grid; } }
 @media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto!important; transition:none!important; } }
+
+.year-toggle { border:0; background:transparent; color:var(--teal); font:inherit; font-weight:800; cursor:pointer; padding:10px 12px; margin:-10px -12px; min-height:44px; }
+.year-toggle:focus-visible { outline:2px solid var(--teal); outline-offset:2px; border-radius:6px; }
+.year-summary { background:#f4f3ed; }.monthly-breakdown[hidden] { display:none; }
+.monthly-breakdown td,.monthly-breakdown th { background:#faf9f4; font-size:11px; padding:12px 14px; border-top:1px solid var(--line); }
+.monthly-breakdown th { padding-left:30px; color:var(--ink); text-align:left; font-weight:500; }
+.breakdown-hint { color:var(--muted); font-size:12px; margin:-12px 0 18px; }
+.field>select { min-height:47px; width:100%; padding:0 13px; border:1px solid var(--line); border-radius:11px; background:white; color:var(--ink); }

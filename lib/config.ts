@@ -51,6 +51,7 @@ export const defaultLoan: LoanInputs = {
   secondRate: numberValue(process.env.NEXT_PUBLIC_LOAN_SECOND_RATE, 3),
   drawdownDate: process.env.NEXT_PUBLIC_LOAN_DRAWDOWN_DATE,
   firstPaymentDate: process.env.NEXT_PUBLIC_LOAN_FIRST_PAYMENT_DATE,
+  paymentTiming: process.env.NEXT_PUBLIC_LOAN_PAYMENT_TIMING === 'month-end' ? 'month-end' : 'same-day',
   interestBasis: process.env.NEXT_PUBLIC_LOAN_INTEREST_BASIS === 'actual/360' ? 'actual/360' : 'monthly',
   firstPayment: numberValue(process.env.NEXT_PUBLIC_LOAN_FIRST_PAYMENT, 2000),
   firstMonths: numberValue(process.env.NEXT_PUBLIC_LOAN_FIRST_MONTHS, 48),

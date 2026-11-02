@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable react-hooks/set-state-in-effect -- browser-only ledger hydration and calendar prompts intentionally initialize client state */
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { defaultLoan, expenseDefaults, familyOriginalBalance, familyPayment, grossSalaryNote, grossSalaryReference, householdInitials, incomeDefaults, initialFamilyLedger, loanLabel, loanTermsPending, sourceNote, type CashflowItem, type FamilyLedger } from '../lib/config';
 import { addMonths, buildSchedule, monthDate, monthKey, monthString, payoffDate, summariseByYear, total, type LoanInputs, type SavedOneOff } from '../lib/finance';
 
@@ -39,6 +39,7 @@ export default function Home() {
   const [oneOffNotice, setOneOffNotice] = useState('');
   const [hydrated, setHydrated] = useState(false);
   const [showAllYears, setShowAllYears] = useState(false);
+  const [expandedYears, setExpandedYears] = useState<number[]>([]);
   const currentMonth = monthString(new Date());
 
   useEffect(() => {
@@ -177,7 +178,7 @@ export default function Home() {
       </nav>
 
       <div id="top" className="page-shell">
-        {loanTermsPending && <section className="panel" role="alert"><h2>Bank balance reconciliation pending</h2><p>The schedule uses the configured loan terms and payment dates. Later payments are projected on the same day of each month as the first payment. Exact debit dates, interest posting and charges still need to be checked against the reported bank balance.</p></section>}
+        {loanTermsPending && <section className="panel" role="alert"><h2>Bank balance reconciliation pending</h2><p>The schedule uses the configured loan terms and payment dates. Payments are projected {loan.paymentTiming === 'month-end' ? 'at the end of each month' : 'on the same day of each month as the first payment'}. Exact debit dates, interest posting and charges still need to be checked against the reported bank balance.</p></section>}
         <header className="hero">
           <div>
             <p className="eyebrow">{loanLabel} · {loan.firstMonths + loan.secondMonths}-month plan</p>
@@ -259,12 +260,22 @@ export default function Home() {
 
         <section className="panel amortisation-panel">
           <div className="section-heading table-heading"><div><p className="eyebrow">Calendar-year view</p><h2>Yearly amortisation</h2></div><div className="legend"><span><i className="legend-principal" />Principal</span><span><i className="legend-interest" />Interest</span><span><i className="legend-extra" />Extra</span></div></div>
+          <p className="breakdown-hint">Click a year to view or hide its monthly payments.</p>
           <div className="balance-chart" aria-label="Mortgage balance by year">
             {annualRows.map((row) => <div className="bar-column" key={row.year}><div className="bar-value">{EUR.format(row.closing)}</div><div className="bar-shell"><div className="bar-fill" style={{ height: `${Math.max((row.closing / maxBalance) * 100, row.closing ? 2 : 0)}%` }} /></div><span>{row.year}</span></div>)}
           </div>
           <div className="table-scroll"><table>
-            <thead><tr><th>Year</th><th>Opening balance</th><th>Scheduled</th><th>Extra</th><th>Interest</th><th>Principal</th><th>Closing balance</th></tr></thead>
-            <tbody>{(showAllYears ? annualRows : annualRows.slice(0, 6)).map((row) => <tr key={row.year}><td><b>{row.year}</b></td><td>{EUR_EXACT.format(row.opening)}</td><td>{EUR_EXACT.format(row.scheduled)}</td><td className="extra-cell">{row.extra ? `+${EUR_EXACT.format(row.extra)}` : '—'}</td><td>{EUR_EXACT.format(row.interest)}</td><td>{EUR_EXACT.format(row.principal)}</td><td><b>{EUR_EXACT.format(row.closing)}</b></td></tr>)}</tbody>
+            <thead><tr><th>Year / payment date</th><th>Opening balance</th><th>Scheduled</th><th>Extra</th><th>Interest</th><th>Principal</th><th>Closing balance</th></tr></thead>
+            {(showAllYears ? annualRows : annualRows.slice(0, 6)).map((row) => {
+              const expanded = expandedYears.includes(row.year);
+              const months = scenarioSchedule.filter((payment) => payment.date.getFullYear() === row.year);
+              return <Fragment key={row.year}>
+                <tbody><tr className="year-summary"><td><button className="year-toggle" type="button" aria-expanded={expanded} aria-controls={`months-${row.year}`} aria-label={`${expanded ? 'Collapse' : 'Expand'} monthly payments for ${row.year}`} onClick={() => setExpandedYears((current) => current.includes(row.year) ? current.filter((year) => year !== row.year) : [...current, row.year])}><span aria-hidden="true">{expanded ? '−' : '+'}</span> {row.year}</button></td><td>{EUR_EXACT.format(row.opening)}</td><td>{EUR_EXACT.format(row.scheduled)}</td><td className="extra-cell">{row.extra ? `+${EUR_EXACT.format(row.extra)}` : '—'}</td><td>{EUR_EXACT.format(row.interest)}</td><td>{EUR_EXACT.format(row.principal)}</td><td><b>{EUR_EXACT.format(row.closing)}</b></td></tr></tbody>
+                <tbody id={`months-${row.year}`} hidden={!expanded} className="monthly-breakdown">
+                  {months.map((payment) => <tr key={monthString(payment.date)}><th scope="row">{payment.date.toLocaleDateString('en-MT', { day: 'numeric', month: 'short', year: 'numeric' })}</th><td>{EUR_EXACT.format(payment.opening)}</td><td>{EUR_EXACT.format(payment.scheduled)}</td><td className="extra-cell">{payment.extra ? `+${EUR_EXACT.format(payment.extra)}` : '—'}</td><td>{EUR_EXACT.format(payment.interest)}</td><td>{EUR_EXACT.format(payment.principal)}</td><td>{EUR_EXACT.format(payment.closing)}</td></tr>)}
+                </tbody>
+              </Fragment>;
+            })}
           </table></div>
           {annualRows.length > 6 && <button className="show-more" type="button" onClick={() => setShowAllYears((value) => !value)}>{showAllYears ? 'Show fewer years' : `Show all ${annualRows.length} years`}</button>}
         </section>
@@ -279,6 +290,7 @@ export default function Home() {
               <label className="field"><span>Drawdown date</span><input type="date" value={loan.drawdownDate || ''} onChange={(e) => updateLoan('drawdownDate', e.target.value)} /></label>
               <label className="field"><span>First repayment date</span><input type="date" value={loan.firstPaymentDate || ''} onChange={(e) => updateLoan('firstPaymentDate', e.target.value)} /></label>
               <label className="field"><span>First repayment month (if dates omitted)</span><input type="month" value={loan.startMonth} onChange={(e) => updateLoan('startMonth', e.target.value)} /></label>
+              <label className="field"><span>Payment timing</span><select aria-label="Payment timing" value={loan.paymentTiming || 'same-day'} onChange={(e) => updateLoan('paymentTiming', e.target.value)}><option value="same-day">Same day each month</option><option value="month-end">End of each month</option></select></label>
               <NumericInput label="Months at first payment" value={loan.firstMonths} onChange={(value) => updateLoan('firstMonths', value)} prefix="#" step={1} />
               <NumericInput label="First monthly payment" value={loan.firstPayment} onChange={(value) => updateLoan('firstPayment', value)} step={10} />
               <NumericInput label="Second monthly payment" value={loan.secondPayment} onChange={(value) => updateLoan('secondPayment', value)} step={10} />

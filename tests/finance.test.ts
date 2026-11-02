@@ -47,6 +47,21 @@ test('basic payments never introduce a balloon payment or extra principal', () =
   assert.ok(rows.every(row => row.scheduled === 100 && row.extra === 0));
 });
 
+test('month-end repayments follow each calendar month and reconcile with yearly totals', () => {
+  const rows = buildSchedule({ ...zeroRateLoan, principal: 12000, firstRate: 3.6, firstPayment: 1000, drawdownDate: '2024-01-31', firstPaymentDate: '2024-02-29', interestBasis: 'actual/360', paymentTiming: 'month-end' }, false);
+  assert.deepEqual(rows.slice(0, 4).map(row => row.date.getDate()), [29, 31, 30, 31]);
+  assert.equal(rows[0].interest, 34.8);
+  assert.equal(rows[1].interest, 34.21);
+  for (const year of summariseByYear(rows)) {
+    const months = rows.filter(row => row.date.getFullYear() === year.year);
+    assert.equal(year.opening, months[0].opening);
+    assert.equal(year.closing, months.at(-1)?.closing);
+    assert.equal(year.scheduled, total(months, 'scheduled'));
+    assert.equal(year.interest, total(months, 'interest'));
+    assert.equal(year.extra, 0);
+  }
+});
+
 test('the first payment covers the actual drawdown-to-repayment interval', () => {
   const rows = buildSchedule({ ...zeroRateLoan, principal: 72000, firstRate: 3.6, firstPayment: 1000, drawdownDate: '2026-01-19', firstPaymentDate: '2026-02-28', interestBasis: 'actual/360' }, false);
   assert.equal(rows[0].interest, 288);

@@ -4,6 +4,7 @@ export type LoanInputs = {
   secondRate: number;
   drawdownDate?: string;
   firstPaymentDate?: string;
+  paymentTiming?: 'same-day' | 'month-end';
   interestBasis?: 'actual/360' | 'monthly';
   firstPayment: number;
   firstMonths: number;
@@ -72,7 +73,9 @@ export function buildSchedule(inputs: LoanInputs, includeExtras: boolean, savedO
   let balance = inputs.principal;
 
   for (let index = 0; index < 600 && balance > 0.005; index += 1) {
-    const date = paymentDate(start, index);
+    const date = inputs.paymentTiming === 'month-end'
+      ? new Date(start.getFullYear(), start.getMonth() + index + 1, 0)
+      : paymentDate(start, index);
     const opening = balance;
     const monthlyRate = (index < inputs.firstMonths ? inputs.firstRate : inputs.secondRate) / 100 / 12;
     const fixedDays = Math.max(0, daysBetween(previousDate, date < fixedEnd ? date : fixedEnd));

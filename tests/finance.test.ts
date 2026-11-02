@@ -47,6 +47,13 @@ test('basic payments never introduce a balloon payment or extra principal', () =
   assert.ok(rows.every(row => row.scheduled === 100 && row.extra === 0));
 });
 
+test('the first payment covers the actual drawdown-to-repayment interval', () => {
+  const rows = buildSchedule({ ...zeroRateLoan, principal: 72000, firstRate: 3.6, firstPayment: 1000, drawdownDate: '2026-01-19', firstPaymentDate: '2026-02-28', interestBasis: 'actual/360' }, false);
+  assert.equal(rows[0].interest, 288);
+  assert.equal(rows[0].principal, 712);
+  assert.equal(rows[0].closing, 71288);
+});
+
 test('saved one-off payments are applied in their selected month', () => {
   const schedule = buildSchedule(zeroRateLoan, true, [{ id: 'one', amount: 200, month: '2026-03', savedAt: '2026-03-01T00:00:00.000Z' }]);
   const march = schedule.find((row) => monthString(row.date) === '2026-03');

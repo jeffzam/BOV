@@ -177,7 +177,7 @@ export default function Home() {
       </nav>
 
       <div id="top" className="page-shell">
-        {loanTermsPending && <section className="panel" role="alert"><h2>Repayment date needs confirmation</h2><p>The loan amount, payments and rates are configured. Confirm the first repayment date to reconcile the schedule with your bank balance. Until then the schedule assumes the first payment is one month after drawdown, when a drawdown date is supplied.</p></section>}
+        {loanTermsPending && <section className="panel" role="alert"><h2>Bank balance reconciliation pending</h2><p>The schedule uses the configured loan terms and payment dates. Later payments are projected on the same day of each month as the first payment. Exact debit dates, interest posting and charges still need to be checked against the reported bank balance.</p></section>}
         <header className="hero">
           <div>
             <p className="eyebrow">{loanLabel} · {loan.firstMonths + loan.secondMonths}-month plan</p>

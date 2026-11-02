@@ -2,7 +2,7 @@
 /* eslint-disable react-hooks/set-state-in-effect -- browser-only ledger hydration and calendar prompts intentionally initialize client state */
 
 import { useEffect, useMemo, useState } from 'react';
-import { defaultLoan, expenseDefaults, familyOriginalBalance, familyPayment, grossSalaryNote, grossSalaryReference, householdInitials, incomeDefaults, initialFamilyLedger, loanLabel, sourceNote, type CashflowItem, type FamilyLedger } from '../lib/config';
+import { defaultLoan, expenseDefaults, familyOriginalBalance, familyPayment, grossSalaryNote, grossSalaryReference, householdInitials, incomeDefaults, initialFamilyLedger, loanLabel, loanTermsPending, sourceNote, type CashflowItem, type FamilyLedger } from '../lib/config';
 import { addMonths, buildSchedule, monthDate, monthKey, monthString, payoffDate, summariseByYear, total, type LoanInputs, type SavedOneOff } from '../lib/finance';
 
 const EUR = new Intl.NumberFormat('en-MT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
@@ -177,6 +177,7 @@ export default function Home() {
       </nav>
 
       <div id="top" className="page-shell">
+        {loanTermsPending && <section className="panel" role="alert"><h2>Interest rates need confirmation</h2><p>The payment amounts have been updated, but the interest rates and second-stage balance still contain sample assumptions. The balances, interest and payoff estimates below are not yet reconciled with your bank balance. APRC cannot replace the loan interest rate.</p></section>}
         <header className="hero">
           <div>
             <p className="eyebrow">{loanLabel} · {loan.firstMonths + loan.secondMonths}-month plan</p>

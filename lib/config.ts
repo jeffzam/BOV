@@ -20,6 +20,7 @@ const jsonValue = <T,>(raw: string | undefined, fallback: T): T => {
 
 export const householdInitials = stringValue(process.env.NEXT_PUBLIC_HOUSEHOLD_INITIALS, 'MR');
 export const loanLabel = stringValue(process.env.NEXT_PUBLIC_LOAN_LABEL, 'Two-stage home loan');
+export const loanTermsPending = process.env.NEXT_PUBLIC_LOAN_TERMS_PENDING === 'true';
 export const sourceNote = stringValue(process.env.NEXT_PUBLIC_SOURCE_NOTE, 'Local planning configuration');
 export const grossSalaryReference = numberValue(process.env.NEXT_PUBLIC_GROSS_SALARY_REFERENCE, 0);
 export const grossSalaryNote = stringValue(process.env.NEXT_PUBLIC_GROSS_SALARY_NOTE, 'Optional local reference');

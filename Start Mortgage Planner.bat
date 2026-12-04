@@ -46,8 +46,12 @@ if not errorlevel 1 (
   exit /b 0
 )
 
-start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 4; Start-Process 'http://localhost:4173'"
+rem Windows can reuse the PID from a previous vinext session.
+if exist ".vinext\dev\lock.json" powershell -NoProfile -Command "$path = '.vinext/dev/lock.json'; try { $lock = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop; if ($lock.pid -gt 0 -and $lock.startedAt -gt 0) { $owner = Get-Process -Id $lock.pid -ErrorAction SilentlyContinue; if ($owner -and $owner.StartTime.ToUniversalTime() -gt [DateTimeOffset]::FromUnixTimeMilliseconds($lock.startedAt).UtcDateTime) { Remove-Item -LiteralPath $path -ErrorAction Stop } } } catch { Write-Warning $_ }"
+
+start "" powershell -NoProfile -WindowStyle Hidden -Command "$url = 'http://localhost:4173/'; $deadline = (Get-Date).AddSeconds(60); while ((Get-Date) -lt $deadline) { try { $page = Invoke-WebRequest -UseBasicParsing $url -TimeoutSec 2; if ($page.Content -match 'Mortgage Runway') { Start-Process $url; exit } } catch {}; Start-Sleep -Seconds 1 }"
 call npm run dev -- --port 4173
+set "SERVER_EXIT=%ERRORLEVEL%"
 
 pause
-endlocal
+endlocal & exit /b %SERVER_EXIT%
